@@ -7,91 +7,91 @@ use std::process::Command;
 // ==========================================
 #[derive(Debug, Clone, PartialEq)]
 enum Token {
-    Int,
+    Integer,
     Return,
-    Ident(String),
+    Identifier(String),
     Number(i32),
-    LParen,
-    RParen,
-    LBrace,
-    RBrace,
+    LeftParentheses,
+    RightParentheses,
+    LeftBrace,
+    RightBrace,
     Assign,
     Plus,
-    Star,
+    Asterisk,
     Semicolon,
     Eof,
 }
 
-fn lex(input: &str) -> Vec<Token> {
+fn lexer(input: &str) -> Vec<Token> {
     let mut tokens = Vec::new();
-    let mut chars = input.chars().peekable();
+    let mut characters = input.chars().peekable();
 
-    while let Some(&c) = chars.peek() {
-        match c {
+    while let Some(&character) = characters.peek() {
+        match character {
             ' ' | '\t' | '\n' | '\r' => {
-                chars.next();
+                characters.next();
             }
             '(' => {
-                chars.next();
-                tokens.push(Token::LParen);
+                characters.next();
+                tokens.push(Token::LeftParentheses);
             }
             ')' => {
-                chars.next();
-                tokens.push(Token::RParen);
+                characters.next();
+                tokens.push(Token::RightParentheses);
             }
             '{' => {
-                chars.next();
-                tokens.push(Token::LBrace);
+                characters.next();
+                tokens.push(Token::LeftBrace);
             }
             '}' => {
-                chars.next();
-                tokens.push(Token::RBrace);
+                characters.next();
+                tokens.push(Token::RightBrace);
             }
             '=' => {
-                chars.next();
+                characters.next();
                 tokens.push(Token::Assign);
             }
             '+' => {
-                chars.next();
+                characters.next();
                 tokens.push(Token::Plus);
             }
             '*' => {
-                chars.next();
-                tokens.push(Token::Star);
+                characters.next();
+                tokens.push(Token::Asterisk);
             }
             ';' => {
-                chars.next();
+                characters.next();
                 tokens.push(Token::Semicolon);
             }
             '0'..='9' => {
-                let mut num = String::new();
-                while let Some(&d) = chars.peek() {
-                    if d.is_ascii_digit() {
-                        num.push(d);
-                        chars.next();
+                let mut number = String::new();
+                while let Some(&digit) = characters.peek() {
+                    if digit.is_ascii_digit() {
+                        number.push(digit);
+                        characters.next();
                     } else {
                         break;
                     }
                 }
-                tokens.push(Token::Number(num.parse().unwrap()));
+                tokens.push(Token::Number(number.parse().unwrap()));
             }
             'a'..='z' | 'A'..='Z' | '_' => {
-                let mut ident = String::new();
-                while let Some(&ch) = chars.peek() {
-                    if ch.is_ascii_alphanumeric() || ch == '_' {
-                        ident.push(ch);
-                        chars.next();
+                let mut identifier = String::new();
+                while let Some(&character) = characters.peek() {
+                    if character.is_ascii_alphanumeric() || character == '_' {
+                        identifier.push(character);
+                        characters.next();
                     } else {
                         break;
                     }
                 }
-                match ident.as_str() {
-                    "int" => tokens.push(Token::Int),
+                match identifier.as_str() {
+                    "int" => tokens.push(Token::Integer),
                     "return" => tokens.push(Token::Return),
-                    _ => tokens.push(Token::Ident(ident)),
+                    _ => tokens.push(Token::Identifier(identifier)),
                 }
             }
-            _ => panic!("Caractere inesperado: {}", c),
+            _ => panic!("Caractere inesperado: {}", character),
         }
     }
     tokens.push(Token::Eof);
@@ -102,106 +102,109 @@ fn lex(input: &str) -> Vec<Token> {
 // 2. PARSER E AST (Análise Sintática)
 // ==========================================
 #[derive(Debug)]
-enum Expr {
+enum Expression {
     Number(i32),
-    Var(String),
+    Variable(String),
     Binary {
-        op: char,
-        left: Box<Expr>,
-        right: Box<Expr>,
+        operator: char,
+        left: Box<Expression>,
+        right: Box<Expression>,
     },
 }
 
 #[derive(Debug)]
-enum Stmt {
-    VarDecl { name: String, init: Expr },
-    Return(Expr),
+enum Statement {
+    VariableDeclaration { name: String, init: Expression },
+    Return(Expression),
 }
 
 #[derive(Debug)]
 struct Function {
     name: String,
-    body: Vec<Stmt>,
+    body: Vec<Statement>,
 }
 
 struct Parser {
     tokens: Vec<Token>,
-    pos: usize,
+    position: usize,
 }
 
 impl Parser {
     fn new(tokens: Vec<Token>) -> Self {
-        Self { tokens, pos: 0 }
+        Self {
+            tokens,
+            position: 0,
+        }
     }
 
     fn peek(&self) -> &Token {
-        &self.tokens[self.pos]
+        &self.tokens[self.position]
     }
 
     fn consume(&mut self) -> Token {
-        let tok = self.tokens[self.pos].clone();
-        self.pos += 1;
-        tok
+        let token = self.tokens[self.position].clone();
+        self.position += 1;
+        token
     }
 
     fn expect(&mut self, expected: Token) {
-        let tok = self.consume();
+        let token = self.consume();
         assert_eq!(
-            tok, expected,
+            token, expected,
             "Esperado {:?}, encontrado {:?}",
-            expected, tok
+            expected, token
         );
     }
 
     fn parse_function(&mut self) -> Function {
-        self.expect(Token::Int);
+        self.expect(Token::Integer);
         let name = match self.consume() {
-            Token::Ident(s) => s,
-            t => panic!("Esperado nome da função, encontrado {:?}", t),
+            Token::Identifier(string) => string,
+            token => panic!("Esperado nome da função, encontrado {:?}", token),
         };
-        self.expect(Token::LParen);
-        self.expect(Token::RParen);
-        self.expect(Token::LBrace);
+        self.expect(Token::LeftParentheses);
+        self.expect(Token::RightParentheses);
+        self.expect(Token::LeftBrace);
 
         let mut body = Vec::new();
-        while *self.peek() != Token::RBrace {
-            body.push(self.parse_stmt());
+        while *self.peek() != Token::RightBrace {
+            body.push(self.parse_statement());
         }
-        self.expect(Token::RBrace);
+        self.expect(Token::RightBrace);
         Function { name, body }
     }
 
-    fn parse_stmt(&mut self) -> Stmt {
+    fn parse_statement(&mut self) -> Statement {
         match self.peek() {
-            Token::Int => {
+            Token::Integer => {
                 self.consume();
                 let name = match self.consume() {
-                    Token::Ident(s) => s,
-                    t => panic!("Esperado identificador, encontrado {:?}", t),
+                    Token::Identifier(string) => string,
+                    token => panic!("Esperado identificador, encontrado {:?}", token),
                 };
                 self.expect(Token::Assign);
-                let init = self.parse_expr();
+                let init = self.parse_expression();
                 self.expect(Token::Semicolon);
-                Stmt::VarDecl { name, init }
+                Statement::VariableDeclaration { name, init }
             }
             Token::Return => {
                 self.consume();
-                let expr = self.parse_expr();
+                let expression = self.parse_expression();
                 self.expect(Token::Semicolon);
-                Stmt::Return(expr)
+                Statement::Return(expression)
             }
-            t => panic!("Comando inesperado: {:?}", t),
+            token => panic!("Comando inesperado: {:?}", token),
         }
     }
 
     // Precedência: Soma (+)
-    fn parse_expr(&mut self) -> Expr {
+    fn parse_expression(&mut self) -> Expression {
         let mut left = self.parse_term();
         while *self.peek() == Token::Plus {
             self.consume();
             let right = self.parse_term();
-            left = Expr::Binary {
-                op: '+',
+            left = Expression::Binary {
+                operator: '+',
                 left: Box::new(left),
                 right: Box::new(right),
             };
@@ -210,13 +213,13 @@ impl Parser {
     }
 
     // Precedência: Multiplicação (*)
-    fn parse_term(&mut self) -> Expr {
+    fn parse_term(&mut self) -> Expression {
         let mut left = self.parse_primary();
-        while *self.peek() == Token::Star {
+        while *self.peek() == Token::Asterisk {
             self.consume();
             let right = self.parse_primary();
-            left = Expr::Binary {
-                op: '*',
+            left = Expression::Binary {
+                operator: '*',
                 left: Box::new(left),
                 right: Box::new(right),
             };
@@ -224,11 +227,11 @@ impl Parser {
         left
     }
 
-    fn parse_primary(&mut self) -> Expr {
+    fn parse_primary(&mut self) -> Expression {
         match self.consume() {
-            Token::Number(n) => Expr::Number(n),
-            Token::Ident(s) => Expr::Var(s),
-            t => panic!("Expressão primária inválida: {:?}", t),
+            Token::Number(number) => Expression::Number(number),
+            Token::Identifier(string) => Expression::Variable(string),
+            token => panic!("Expressão primária inválida: {:?}", token),
         }
     }
 }
@@ -285,7 +288,7 @@ impl IrGenerator {
     fn lower_function(&mut self, func: &Function) {
         for stmt in &func.body {
             match stmt {
-                Stmt::VarDecl { name, init } => {
+                Statement::VariableDeclaration { name, init } => {
                     let val = self.lower_expr(init);
                     // Análise Semântica: aloca espaço na pilha
                     self.stack_offset -= 4;
@@ -295,7 +298,7 @@ impl IrGenerator {
                         src: val,
                     });
                 }
-                Stmt::Return(expr) => {
+                Statement::Return(expr) => {
                     let val = self.lower_expr(expr);
                     self.instrs.push(IrInstr::Ret(val));
                 }
@@ -303,21 +306,25 @@ impl IrGenerator {
         }
     }
 
-    fn lower_expr(&mut self, expr: &Expr) -> Operand {
+    fn lower_expr(&mut self, expr: &Expression) -> Operand {
         match expr {
-            Expr::Number(n) => Operand::Imm(*n),
-            Expr::Var(name) => {
+            Expression::Number(n) => Operand::Imm(*n),
+            Expression::Variable(name) => {
                 // Validação Semântica: variável foi declarada?
                 if !self.symbols.contains_key(name) {
                     panic!("Erro Semântico: variável '{}' não declarada!", name);
                 }
                 Operand::Var(name.clone())
             }
-            Expr::Binary { op, left, right } => {
+            Expression::Binary {
+                operator,
+                left,
+                right,
+            } => {
                 let lhs = self.lower_expr(left);
                 let rhs = self.lower_expr(right);
                 let dst = self.new_temp();
-                match op {
+                match operator {
                     '+' => self.instrs.push(IrInstr::Add { dst, lhs, rhs }),
                     '*' => self.instrs.push(IrInstr::Mul { dst, lhs, rhs }),
                     _ => unreachable!(),
@@ -342,7 +349,7 @@ fn generate_x86_64(func_name: &str, ir: &IrGenerator) -> String {
     let aligned_stack = (total_bytes + 15) & !15;
     asm.push_str(&format!("    subq ${}, %rsp\n\n", aligned_stack));
 
-    let load_op = |op: &Operand, reg: &str, out: &mut String| match op {
+    let load_op = |operator: &Operand, reg: &str, out: &mut String| match operator {
         Operand::Imm(n) => out.push_str(&format!("    movl ${}, {}\n", n, reg)),
         Operand::Temp(offset) => {
             out.push_str(&format!("    movl {}(%rbp), {}\n", offset, reg));
@@ -372,8 +379,8 @@ fn generate_x86_64(func_name: &str, ir: &IrGenerator) -> String {
                 let var_offset = ir.symbols[name];
                 asm.push_str(&format!("    movl %eax, {}(%rbp)\n", var_offset));
             }
-            IrInstr::Ret(op) => {
-                load_op(op, "%eax", &mut asm);
+            IrInstr::Ret(operator) => {
+                load_op(operator, "%eax", &mut asm);
                 asm.push_str("    movq %rbp, %rsp\n");
                 asm.push_str("    popq %rbp\n");
                 asm.push_str("    ret\n");
@@ -389,25 +396,31 @@ fn generate_x86_64(func_name: &str, ir: &IrGenerator) -> String {
 // 6. DRIVER (Orquestra e invoca o GCC)
 // ==========================================
 fn main() {
-    let source = r#"
+    let source_code = r#"
 int main() {
-    int x = 1;
-    int y = 2;
-    return x + y;
+    int x = 10;
+    int y = 10;
+    return x * y + 10;
 }
 "#;
-    println!("1. Código Fonte:\n{}", source.trim());
-    let tokens = lex(source);
+    println!("1. Código Fonte:\n{}", source_code.trim());
+
+    let tokens = lexer(source_code);
     println!("\n2. Tokens:\n{:?}", tokens);
+
     let mut parser = Parser::new(tokens);
     let ast = parser.parse_function();
     println!("\n3. AST:\n{:#?}", ast);
+
     let mut ir_gen = IrGenerator::new();
     ir_gen.lower_function(&ast);
     println!("\n4. IR (Three-Address Code):\n{:#?}", ir_gen.instrs);
+
     let assembly = generate_x86_64(&ast.name, &ir_gen);
     println!("\n5. Assembly x86-64 Gerado:\n{}", assembly);
+
     fs::write("out.s", &assembly).expect("Falha ao escrever out.s");
+
     let status = Command::new("gcc")
         .args(["out.s", "-o", "app"])
         .status()
