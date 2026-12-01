@@ -53,17 +53,20 @@ Código Fonte (C)
 ## Como Executar
 
 1. Clone o repositório e entre na pasta do projeto:
+
    ```bash
    git clone <url-do-seu-repositorio>
    cd mini_compiler
    ```
 
 2. Execute o compilador via Cargo (ele vai exibir todas as etapas internas e gerar o binário `./app`):
+
    ```bash
    cargo run
    ```
 
 3. Rode o executável gerado e verifique o valor retornado pela função `main()` no código de saída do terminal:
+
    ```bash
    # Em Bash / Zsh:
    ./app; echo $?
@@ -77,6 +80,7 @@ Código Fonte (C)
 ## Exemplo de Entrada e Saída
 
 **Entrada (embutida em `src/main.rs`):**
+
 ```c
 int main() {
     int x = 10 + 5 * 2;
@@ -85,6 +89,7 @@ int main() {
 ```
 
 **Assembly x86-64 gerado (`out.s`):**
+
 ```asm
 .globl main
 main:
@@ -113,6 +118,7 @@ main:
 ```
 
 **Saída no terminal:**
+
 ```text
 42
 ```

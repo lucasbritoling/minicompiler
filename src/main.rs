@@ -391,7 +391,9 @@ fn generate_x86_64(func_name: &str, ir: &IrGenerator) -> String {
 fn main() {
     let source = r#"
 int main() {
-    int x = 10;
+    int x = 1;
+    int y = 2;
+    return x + y;
 }
 "#;
     println!("1. Código Fonte:\n{}", source.trim());
