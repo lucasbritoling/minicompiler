@@ -101,6 +101,7 @@ fn lexer(input: &str) -> Vec<Token> {
 // ==========================================
 // 2. PARSER E AST (Análise Sintática)
 // ==========================================
+
 #[derive(Debug)]
 enum Expression {
     Number(i32),
@@ -118,15 +119,15 @@ enum Statement {
     Return(Expression),
 }
 
+struct Parser {
+    tokens: Vec<Token>,
+    position: usize,
+}
+
 #[derive(Debug)]
 struct Function {
     name: String,
     body: Vec<Statement>,
-}
-
-struct Parser {
-    tokens: Vec<Token>,
-    position: usize,
 }
 
 impl Parser {
@@ -404,23 +405,17 @@ int main() {
 }
 "#;
     println!("1. Código Fonte:\n{}", source_code.trim());
-
     let tokens = lexer(source_code);
     println!("\n2. Tokens:\n{:?}", tokens);
-
     let mut parser = Parser::new(tokens);
-    let ast = parser.parse_function();
-    println!("\n3. AST:\n{:#?}", ast);
-
+    let abstract_syntatic_tree = parser.parse_function();
+    println!("\n3. AST:\n{:#?}", abstract_syntatic_tree);
     let mut ir_gen = IrGenerator::new();
-    ir_gen.lower_function(&ast);
+    ir_gen.lower_function(&abstract_syntatic_tree);
     println!("\n4. IR (Three-Address Code):\n{:#?}", ir_gen.instrs);
-
-    let assembly = generate_x86_64(&ast.name, &ir_gen);
+    let assembly = generate_x86_64(&abstract_syntatic_tree.name, &ir_gen);
     println!("\n5. Assembly x86-64 Gerado:\n{}", assembly);
-
     fs::write("out.s", &assembly).expect("Falha ao escrever out.s");
-
     let status = Command::new("gcc")
         .args(["out.s", "-o", "app"])
         .status()
